@@ -1,0 +1,12 @@
+{
+  "name": "db-query-workbench-market",
+  "description": "DB Query 本机数据库 WorkBuddy 插件市场（第三方分发，无需官方审核）",
+  "plugins": [
+    {
+      "name": "db-query-workbench",
+      "source": "./db-query-workbench",
+      "description": "本机多引擎数据库只读查询连接器，由 DB Query 独立版原生 C++ 内核提供。",
+      "version": "1.0.0"
+    }
+  ]
+}

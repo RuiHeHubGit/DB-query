@@ -1,0 +1,40 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "db-query-workbench",
+  "version": "1.0.0",
+  "description": "本机多引擎数据库只读查询连接器，由 DB Query 独立版原生 C++ 内核提供。",
+  "author": {
+    "name": "xtool"
+  },
+  "keywords": ["database", "sql", "mysql", "postgresql", "sqlite", "redis", "mongodb"],
+  "extensions": {
+    "ai.workbuddy": {
+      "schemaVersion": "1.0.0",
+      "display": {
+        "displayName": {
+          "zh": "DB Query 本机数据库",
+          "en": "DB Query Local Database"
+        },
+        "description": {
+          "zh": "通过 DB Query 独立版原生内核只读查询本机 MySQL、PostgreSQL、SQLite、Redis、MongoDB 数据库，与桌面版共用连接配置。",
+          "en": "Read-only local database queries via the native DB Query standalone engine, sharing connections with the desktop app."
+        }
+      },
+      "connectors": [
+        {
+          "id": "db-query-workbench.db-query",
+          "name": "db-query",
+          "displayName": {
+            "zh": "DB Query 本机数据库",
+            "en": "DB Query Local Database"
+          },
+          "description": {
+            "zh": "只读查询已配置的数据库连接，查看连接列表与网站接口配置摘要。",
+            "en": "Read-only queries over configured database connections, connection listing and website config summaries."
+          },
+          "provider": "db-query-local"
+        }
+      ]
+    }
+  }
+}
