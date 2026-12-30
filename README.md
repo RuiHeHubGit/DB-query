@@ -1,32 +1,72 @@
-# DB Query WorkBuddy 第三方插件市场
+# DB Query 本机数据库 MCP 插件（WorkBuddy / Cursor / Codex 通用）
 
-用于个人开发者在 GitHub 上分享 `db-query-workbench` 插件，无需 WorkBuddy 开放平台企业认证与审核。
+核心是标准 MCP over stdio 的 `db-query.exe --mcp-stdio`，因此同一个启动器可同时接入 WorkBuddy、Cursor 和 Codex（含 Codex CLI / IDE 扩展 / ChatGPT 桌面应用），无需审核或企业认证。
 
 ## 仓库结构
 
 ```
 .
-├── .codebuddy-plugin/marketplace.json    市场清单
+├── .codebuddy-plugin/marketplace.json    WorkBuddy 第三方市场清单
 └── db-query-workbench/                   插件包
     ├── .codebuddy-plugin/plugin.json
-    ├── mcp.json                          stdio 启动 cmd.exe /c scripts\start-db-query.cmd
-    ├── scripts/start-db-query.cmd        自动查找 db-query.exe
+    ├── mcp.json                          WorkBuddy stdio 配置
+    ├── scripts/start-db-query.cmd        自动查找 db-query.exe（任意 cwd 可用）
+    ├── scripts/install-clients.ps1       一键写入 Cursor / Codex 全局配置
     ├── skills/db-query/SKILL.md
     └── ai.workbuddy/assets/icon.png
 ```
 
-## 使用者安装
+## 前置条件（三端通用）
 
-1. 先安装 **DB Query 独立版（Windows）**，并把 `db-query.exe` 所在目录加入 PATH；也可把完整独立版 `runtime/` 目录放到 `db-query-workbench/runtime/`（不入库，约 110 MB）。
-2. 在 WorkBuddy 中添加市场：
-   ```
-   /plugin marketplace add <your-github-org>/<this-repo>
-   ```
-3. 安装插件：
-   ```
-   /plugin install db-query-workbench@<marketplace-name>
-   ```
-4. 在 DB Query 桌面版界面里配置数据库连接；连接配置保存在 `%APPDATA%/xtool/db-query/plugins-web/db-query-web/data/storage.json`，连接器与桌面版共用。
+1. 安装 **DB Query 独立版（Windows）**，把 `db-query.exe` 所在目录加入 PATH；也可把完整独立版 `runtime/` 目录放到 `db-query-workbench/runtime/`（不入库，约 110 MB）。
+2. 在 DB Query 桌面版界面里配置数据库连接；连接配置保存在 `%APPDATA%/xtool/db-query/plugins-web/db-query-web/data/storage.json`，所有客户端与桌面版共用。
+3. 通过 MCP 暴露的 3 个工具：`query_db`（强制只读静默）、`list_connections`、`get_website_config`。
+
+## WorkBuddy 安装
+
+```
+/plugin marketplace add <your-github-org>/<this-repo>
+/plugin install db-query-workbench@<marketplace-name>
+```
+
+## Cursor / Codex 安装
+
+克隆或下载本仓库后，在 `db-query-workbench` 目录执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-clients.ps1
+```
+
+脚本会把当前仓库的**绝对路径**写入全局配置（已存在 `db-query` 条目时自动跳过，不覆盖其它 server）：
+
+| 客户端 | 配置文件 | 加载方式 |
+|---|---|---|
+| Cursor | `%USERPROFILE%\.cursor\mcp.json` | 重启 Cursor，或在 Settings → Tools & MCP 中切换开关 |
+| Codex | `%USERPROFILE%\.codex\config.toml` | 重启 Codex CLI / IDE 扩展；CLI 可用 `codex mcp list` 查看 |
+
+只装其中一个可加 `-Clients cursor` 或 `-Clients codex`。手动配置时对应片段如下（把 `<ABS_PATH>` 换成 `scripts\start-db-query.cmd` 的绝对路径）：
+
+Cursor `~/.cursor/mcp.json`：
+```json
+{
+  "mcpServers": {
+    "db-query": {
+      "type": "stdio",
+      "command": "cmd.exe",
+      "args": ["/c", "<ABS_PATH>"]
+    }
+  }
+}
+```
+
+Codex `~/.codex/config.toml`：
+```toml
+[mcp_servers.db-query]
+command = "cmd.exe"
+args = ['/c', '<ABS_PATH>']
+```
+
+> 注意：Cursor / Codex 启动子进程时的 cwd 是项目目录，所以必须用**绝对路径**指向 `start-db-query.cmd`；WorkBuddy 插件的 cwd 是插件目录，所以 `mcp.json` 里用相对路径即可。
 
 ## 发布者操作
 
