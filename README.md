@@ -10,16 +10,17 @@
 └── db-query-workbench/                   插件包
     ├── .codebuddy-plugin/plugin.json
     ├── mcp.json                          WorkBuddy stdio 配置
-    ├── scripts/start-db-query.cmd        自动查找 db-query.exe（任意 cwd 可用）
-    ├── scripts/install-clients.ps1       一键写入 Cursor / Codex 全局配置
+    ├── runtime/db-query-windows-AMD64.zip  随包独立版二进制（50 MB，开箱即用）
+    ├── scripts/start-db-query.cmd        查找/解压并启动 db-query.exe（任意 cwd 可用）
+    ├── scripts/install-clients.ps1       预解压 runtime + 写入 Cursor / Codex 配置
     ├── skills/db-query/SKILL.md
     └── ai.workbuddy/assets/icon.png
 ```
 
-## 前置条件（三端通用）
+## 运行环境（三端通用）
 
-1. 安装 **DB Query 独立版（Windows）**，把 `db-query.exe` 所在目录加入 PATH；也可把完整独立版 `runtime/` 目录放到 `db-query-workbench/runtime/`（不入库，约 110 MB）。
-2. 在 DB Query 桌面版界面里配置数据库连接；连接配置保存在 `%APPDATA%/xtool/db-query/plugins-web/db-query-web/data/storage.json`，所有客户端与桌面版共用。
+1. **开箱即用**：仓库已随包附带 Windows 独立版 `runtime/db-query-windows-AMD64.zip`（约 50 MB）。首次启动时自动解压到 `%LOCALAPPDATA%\db-query-workbench\runtime\`（131 MB），随后直接通过 stdio 运行；若 PATH 中已有 `db-query.exe` 或手动放了 `runtime\db-query.exe`，则优先使用。
+2. **仍需配置数据库连接**：无界面 MCP 只暴露只读查询，不创建连接；请先在 DB Query 桌面版界面里配置好连接，配置保存在 `%APPDATA%/xtool/db-query/plugins-web/db-query-web/data/storage.json`，三端与桌面版共用。
 3. 通过 MCP 暴露的 3 个工具：`query_db`（强制只读静默）、`list_connections`、`get_website_config`。
 
 ## WorkBuddy 安装
@@ -46,7 +47,7 @@ Gitee 仓库必须用**完整 Git URL 且以 `.git` 结尾**（不带 `.git` 会
 powershell -ExecutionPolicy Bypass -File .\scripts\install-clients.ps1
 ```
 
-脚本会把当前仓库的**绝对路径**写入全局配置（已存在 `db-query` 条目时自动跳过，不覆盖其它 server）：
+脚本会先预解压随包 runtime 到 `%LOCALAPPDATA%\db-query-workbench\runtime\`（避免首次 MCP 调用超时），再把当前仓库的**绝对路径**写入全局配置（已存在 `db-query` 条目时自动跳过，不覆盖其它 server）：
 
 | 客户端 | 配置文件 | 加载方式 |
 |---|---|---|
@@ -79,12 +80,12 @@ args = ['/c', '<ABS_PATH>']
 
 ## 发布者操作
 
-1. 把本目录内容提交到自己的 GitHub 仓库（不要提交 `runtime/` 或任何账号密码）。
-2. 发 Repository URL 给别人即可，例如 `https://github.com/<you>/<repo>`。
-3. 插件升级时递增 `db-query-workbench/.codebuddy-plugin/plugin.json` 与 `.codebuddy-plugin/marketplace.json` 的 `version` 并推送。
+1. 把本目录内容提交到 GitHub / Gitee 仓库（含 `runtime/db-query-windows-AMD64.zip`，不含任何账号密码）。
+2. 发 Repository URL 给别人即可，例如 `https://gitee.com/ooooooooojj/db-query`。
+3. 插件升级时递增 `db-query-workbench/.codebuddy-plugin/plugin.json` 与 `.codebuddy-plugin/marketplace.json` 的 `version`，更新 runtime zip，并推送到两个远端。
 
 ## 说明
 
 - 启动器 `scripts/start-db-query.cmd` 只向 stderr 输出错误提示，stdout 保持纯净的 JSON-RPC。
-- 首次连接报「DB Query standalone not found」时，说明未安装独立版或未加入 PATH，按上面第 1 步处理。
+- 首次连接若客户端报启动超时，多半是正在解压 131 MB runtime，重试一次即可；或先跑 `install-clients.ps1` 预解压。
 - 该分发方式不走官方连接器市场，不会出现在市场搜索中，但功能与本地插件完全一致。

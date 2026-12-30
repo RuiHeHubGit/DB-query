@@ -11,6 +11,22 @@ if (-not (Test-Path -LiteralPath $scriptPath)) {
     throw "Cannot find launcher: $scriptPath"
 }
 
+function Ensure-Runtime {
+    $zip = Join-Path (Split-Path -Parent $PSScriptRoot) 'runtime\db-query-windows-AMD64.zip'
+    $target = Join-Path $env:LOCALAPPDATA 'db-query-workbench\runtime'
+    $exe = Join-Path $target 'db-query.exe'
+    if (Get-Command db-query.exe -ErrorAction SilentlyContinue) { return }
+    if (Test-Path -LiteralPath $exe) { return }
+    if (-not (Test-Path -LiteralPath $zip)) {
+        Write-Warning "Bundled runtime zip not found: $zip"
+        return
+    }
+    New-Item -ItemType Directory -Path $target -Force | Out-Null
+    Write-Host "Extracting bundled DB Query runtime to $target ..."
+    Expand-Archive -LiteralPath $zip -DestinationPath $target -Force
+    Write-Host "Runtime ready: $exe"
+}
+
 function Install-Cursor {
     $cfgPath = Join-Path $env:USERPROFILE '.cursor\mcp.json'
     $dir = Split-Path -Parent $cfgPath
@@ -63,6 +79,7 @@ function Install-Codex {
     Write-Host "[codex] added 'db-query' to $cfgPath"
 }
 
+Ensure-Runtime
 if ($Clients -eq 'all' -or $Clients -eq 'cursor') { Install-Cursor }
 if ($Clients -eq 'all' -or $Clients -eq 'codex') { Install-Codex }
 Write-Host "Launcher: $scriptPath"
