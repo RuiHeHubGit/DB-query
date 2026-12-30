@@ -24,10 +24,19 @@
 
 ## WorkBuddy 安装
 
+GitHub 仓库可用简写：
 ```
-/plugin marketplace add <your-github-org>/<this-repo>
-/plugin install db-query-workbench@<marketplace-name>
+/plugin marketplace add RuiHeHubGit/DB-query
+/plugin install db-query-workbench@db-query-workbench-market
 ```
+
+Gitee 仓库必须用**完整 Git URL 且以 `.git` 结尾**（不带 `.git` 会被当成 HTTP 市场，报 `marketplace.json not found`）：
+```
+/plugin marketplace add https://gitee.com/ooooooooojj/db-query.git
+/plugin install db-query-workbench@db-query-workbench-market
+```
+
+若第二条提示找不到市场，先 `/plugin marketplace list` 看实际注册名。
 
 ## Cursor / Codex 安装
 
