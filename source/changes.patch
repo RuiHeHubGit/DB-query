@@ -1,0 +1,241 @@
+diff --git a/cmake/XtoolQt.cmake b/cmake/XtoolQt.cmake
+index 483dfc3e..f37b431a 100644
+--- a/cmake/XtoolQt.cmake
++++ b/cmake/XtoolQt.cmake
+@@ -670,6 +670,20 @@ if(XTOOL_STANDALONE_APP)
+         target_compile_definitions(xtool PRIVATE XTOOL_STANDALONE_APP_MIRUIMI=1)
+     elseif(XTOOL_STANDALONE_APP_ID STREQUAL "db-query")
+         target_compile_definitions(xtool PRIVATE XTOOL_STANDALONE_APP_DBQUERY=1)
++        target_sources(xtool PRIVATE
++            ${CMAKE_SOURCE_DIR}/qt/common/app/standalone_mcp_stdio.cpp
++            ${CMAKE_SOURCE_DIR}/qt/common/app/standalone_mcp_stdio.h
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp/dbq_mcp_sql.cpp
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp/dbq_mcp_sql.h
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp/dbq_mcp_store.cpp
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp/dbq_mcp_store.h
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp/dbq_mcp_tools.cpp
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp/dbq_mcp_tools.h
++        )
++        target_include_directories(xtool PRIVATE
++            ${CMAKE_SOURCE_DIR}/plugins/plugin_web_runtime/src
++            ${CMAKE_SOURCE_DIR}/qt/common/app/dbq_mcp
++        )
+     endif()
+ endif()
+ 
+diff --git a/plugins/plugin_web_runtime/CMakeLists.txt b/plugins/plugin_web_runtime/CMakeLists.txt
+index 7fe1235c..9f40ecb1 100644
+--- a/plugins/plugin_web_runtime/CMakeLists.txt
++++ b/plugins/plugin_web_runtime/CMakeLists.txt
+@@ -10,6 +10,8 @@ xtool_add_plugin(plugin_web_runtime
+         src/web_plugin_bridge.cpp
+         src/web_plugin_fs.cpp
+         src/web_plugin_mcp_registry.cpp
++        src/web_plugin_dbq_capi.cpp
++        src/web_plugin_dbq_capi.h
+         src/web_plugin_db_clients.cpp
+         src/web_plugin_db_runtime.cpp
+         src/web_plugin_mysql.cpp
+diff --git a/plugins/plugin_web_runtime/src/web_plugin_bridge.cpp b/plugins/plugin_web_runtime/src/web_plugin_bridge.cpp
+index 88917c47..dfdb3c8d 100644
+--- a/plugins/plugin_web_runtime/src/web_plugin_bridge.cpp
++++ b/plugins/plugin_web_runtime/src/web_plugin_bridge.cpp
+@@ -92,6 +92,21 @@ void XToolWebBridge::invoke(const QString &method, const QString &paramsJson,
+     handler.value()(params, reply);
+ }
+ 
++void XToolWebBridge::invokeLocal(const QString &method, const QJsonObject &params,
++                                 const ReplyFn &reply)
++{
++    const auto handler = m_handlers.constFind(method);
++    if (handler == m_handlers.constEnd() || !handler.value()) {
++        if (reply) {
++            reply(false, errorPayload(QStringLiteral("METHOD_NOT_FOUND"),
++                                      QStringLiteral("Unknown method \"%1\".").arg(method),
++                                      QString()));
++        }
++        return;
++    }
++    handler.value()(params, reply ? reply : [](bool, const QJsonObject &) {});
++}
++
+ void XToolWebBridge::fail(const QString &callbackId, const QString &code,
+                           const QString &message, const QString &permission)
+ {
+diff --git a/plugins/plugin_web_runtime/src/web_plugin_bridge.h b/plugins/plugin_web_runtime/src/web_plugin_bridge.h
+index a1e8991a..8875f831 100644
+--- a/plugins/plugin_web_runtime/src/web_plugin_bridge.h
++++ b/plugins/plugin_web_runtime/src/web_plugin_bridge.h
+@@ -39,6 +39,10 @@ public:
+     /** Register the handler for "module.method" (e.g. "app.getInfo"). */
+     void registerHandler(const QString &method, InvokeHandler handler);
+ 
++    /** Invoke a registered handler directly without a WebView (headless C++ callers). */
++    void invokeLocal(const QString &method, const QJsonObject &params,
++                     const ReplyFn &reply);
++
+     /** Push a named event to the page (delivered via __xtoolDispatchEvent). */
+     void emitEvent(const QString &name, const QJsonObject &payload);
+ 
+diff --git a/qt/common/app/standalone_app.cpp b/qt/common/app/standalone_app.cpp
+index 4c38213e..06bb6fc3 100644
+--- a/qt/common/app/standalone_app.cpp
++++ b/qt/common/app/standalone_app.cpp
+@@ -5,6 +5,7 @@
+ #include "native_webview2_widget.h"
+ #include "platform_menu.h"
+ #include "plugin_icon_util.h"
++#include "standalone_mcp_stdio.h"
+ #include "plugin_manager.h"
+ #include "plugin_permission.h"
+ #include "plugin_tool_launcher.h"
+@@ -25,6 +26,7 @@
+ #include <QMessageBox>
+ #include <QTimer>
+ #include <QWidget>
++#include <cstdio>
+ 
+ namespace xtool {
+ namespace standalone {
+@@ -148,13 +150,22 @@ int runStandaloneApp(QApplication &app)
+     const ProfileInfo info = profileInfo();
+     const QString pluginId = QString::fromUtf8(info.pluginId);
+     const QString displayName = QString::fromUtf8(info.displayName);
++    const bool mcpStdio = QCoreApplication::arguments().contains(QStringLiteral("--mcp-stdio"));
++
++#if !defined(XTOOL_STANDALONE_APP_DBQUERY)
++    if (mcpStdio) {
++        std::fprintf(stderr, "--mcp-stdio is only supported by the db-query standalone build\n");
++        return 2;
++    }
++#endif
+ 
+     QApplication::setQuitOnLastWindowClosed(false);
+ 
+-    // Single instance per standalone app id.
++    // Single instance per standalone app id. MCP stdio processes are per-client
++    // and must bypass the lock, otherwise WorkBuddy's launch exits immediately.
+     const QString serverName =
+         QStringLiteral("xtool-standalone-%1-single-instance").arg(QLatin1String(info.id));
+-    {
++    if (!mcpStdio) {
+         QLocalSocket probe;
+         probe.connectToServer(serverName);
+         if (probe.waitForConnected(400)) {
+@@ -167,17 +178,40 @@ int runStandaloneApp(QApplication &app)
+ 
+     seedBundledWebPackages();
+ 
++    auto failStartup = [mcpStdio, &displayName](const QString &message) {
++        if (mcpStdio) {
++            const QByteArray bytes = message.toUtf8();
++            std::fwrite(bytes.constData(), 1, bytes.size(), stderr);
++            std::fputc('\n', stderr);
++            std::fflush(stderr);
++        } else {
++            QMessageBox::critical(nullptr, displayName, message);
++        }
++    };
++
+     PluginManager::instance().initialize(&XToolHostImpl::instance());
+ 
+     const PluginRecord record = PluginManager::instance().findById(pluginId);
+     if (record.meta.id.isEmpty()) {
+-        QMessageBox::critical(
+-            nullptr, displayName,
+-            QStringLiteral("找不到插件 %1。请确认程序目录完整（plugins 文件夹未被删除），"
+-                           "然后重新启动。").arg(pluginId));
++        failStartup(QStringLiteral("找不到插件 %1。请确认程序目录完整（plugins 文件夹未被删除），"
++                                   "然后重新启动。").arg(pluginId));
+         return 1;
+     }
+ 
++    // Native MCP stdio mode: no GUI, no WebView, no JS. Core database
++    // operations and MCP protocol are implemented entirely in C++.
++    if (mcpStdio) {
++        StandaloneMcpStdio bridge(&app);
++        if (!bridge.start()) {
++            failStartup(QStringLiteral("启动 MCP stdio 服务失败。"));
++            return 1;
++        }
++        const int exitCode = app.exec();
++        bridge.stop();
++        NativeWebView2Widget::shutdownAll();
++        return exitCode;
++    }
++
+     // 独立软件自带并信任该插件，首次启动不再弹权限确认框。
+     PluginPermission::grant(pluginId, record.meta.permissions);
+ 
+@@ -196,8 +230,13 @@ int runStandaloneApp(QApplication &app)
+     QString error;
+     if (!PluginToolLauncher::openPlugin(pluginId, &error)) {
+         const QString detail = error.isEmpty() ? QStringLiteral("未知错误") : error;
+-        QMessageBox::critical(nullptr, displayName,
+-                              QStringLiteral("打开 %1 失败：\n%2").arg(displayName, detail));
++        failStartup(QStringLiteral("打开 %1 失败：\n%2").arg(displayName, detail));
++        return 1;
++    }
++
++    ToolFrameWindow *mainWindow = ToolWindowManager::instance()->findTool(pluginId);
++    if (!mainWindow) {
++        failStartup(QStringLiteral("%1 窗口创建失败。").arg(displayName));
+         return 1;
+     }
+ 
+@@ -220,12 +259,6 @@ int runStandaloneApp(QApplication &app)
+         });
+     }
+ 
+-    ToolFrameWindow *mainWindow = ToolWindowManager::instance()->findTool(pluginId);
+-    if (!mainWindow) {
+-        QMessageBox::critical(nullptr, displayName,
+-                              QStringLiteral("%1 窗口创建失败。").arg(displayName));
+-        return 1;
+-    }
+     QObject::connect(mainWindow, &QObject::destroyed, &app, []() {
+         ShutdownHookService::requestApplicationQuit();
+     });
+diff --git a/qt/main.cpp b/qt/main.cpp
+index e3e8dd0b..448c5def 100644
+--- a/qt/main.cpp
++++ b/qt/main.cpp
+@@ -11,6 +11,7 @@
+ #include <QThread>
+ #include <QTimer>
+ #include <cstdio>
++#include <cstring>
+ 
+ #ifdef _WIN32
+ #include <windows.h>
+@@ -107,15 +108,28 @@ int main(int argc, char *argv[])
+     // Suppress Qt warnings for unknown QSS properties (e.g., "cursor")
+     QLoggingCategory::setFilterRules(QStringLiteral("qt.stylesheets.warning=false"));
+ 
++    bool mcpStdioMode = false;
++    for (int i = 1; i < argc; ++i) {
++        if (std::strcmp(argv[i], "--mcp-stdio") == 0) {
++            mcpStdioMode = true;
++            break;
++        }
++    }
++
+ #ifdef _WIN32
+-    // Set console to UTF-8 mode for MSYS2/MinGW environments
++    // Set console to UTF-8 mode for MSYS2/MinGW environments.
++    // In MCP stdio mode stdout carries only JSON-RPC frames: keep it binary and
++    // never switch stderr to _O_U8TEXT (our diagnostics already write UTF-8 bytes).
+     const char *msystem = std::getenv("MSYSTEM");
+-    if (msystem) {
++    if (mcpStdioMode) {
++        _setmode(_fileno(stdout), _O_BINARY);
++    } else if (msystem) {
+         _setmode(_fileno(stderr), _O_U8TEXT);
+     }
+     SetConsoleOutputCP(CP_UTF8);
+     SetConsoleCP(CP_UTF8);
+ #endif
++    (void)mcpStdioMode;
+ 
+ #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+     QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
