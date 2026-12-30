@@ -6,7 +6,7 @@
       "name": "db-query-workbench",
       "source": "./db-query-workbench",
       "description": "本机多引擎数据库只读查询连接器，由 DB Query 独立版原生 C++ 内核提供。",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }
