@@ -1,0 +1,9 @@
+{
+  "IID": "com.xtool.baseplugin/1.0",
+  "MetaData": {
+    "id": "web_runtime",
+    "name": "Web Runtime",
+    "version": "1.2.0",
+    "searchKeywords": ["网页插件", "web插件", "网页应用"]
+  }
+}

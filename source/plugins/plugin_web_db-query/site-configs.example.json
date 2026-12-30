@@ -1,0 +1,80 @@
+{
+  "id": "company-db-admin",
+  "name": "公司数据库管理后台",
+  "baseUrl": "https://db-admin.example.com",
+  "timeoutMs": 30000,
+  "connectionFields": [
+    {
+      "key": "database",
+      "label": "数据库",
+      "type": "text",
+      "required": true,
+      "default": "",
+      "placeholder": "app_dev"
+    },
+    {
+      "key": "token",
+      "label": "接口 Token",
+      "type": "password",
+      "required": false,
+      "default": "",
+      "placeholder": "可选"
+    }
+  ],
+  "auth": {
+    "mode": "sso",
+    "loginUrl": "https://db-admin.example.com/login",
+    "cookieUrl": "https://db-admin.example.com/",
+    "cookieAll": true,
+    "sessionCheck": {
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/me",
+        "headers": {
+          "Cookie": "{{cookie}}"
+        }
+      },
+      "expectStatus": [200],
+      "successPath": "data.user"
+    }
+  },
+  "operations": {
+    "query": {
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/query",
+        "headers": {
+          "Content-Type": "application/json;charset=UTF-8",
+          "X-Auth-Token": "{{connection.token}}"
+        },
+        "body": {
+          "database": "{{input.database}}",
+          "sql": "{{input.sql}}",
+          "page": 1,
+          "pageSize": 1000
+        }
+      },
+      "response": {
+        "successPath": "success",
+        "errorPath": "message",
+        "columnsPath": "data.columns",
+        "rowsPath": "data.rows",
+        "messagePath": "data.message"
+      }
+    },
+    "listDatabases": {
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/databases",
+        "headers": {
+          "X-Auth-Token": "{{connection.token}}"
+        }
+      },
+      "response": {
+        "listPath": "data",
+        "namePath": "name"
+      }
+    }
+  },
+  "hooks": {}
+}

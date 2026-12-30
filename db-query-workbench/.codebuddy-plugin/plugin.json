@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "db-query-workbench",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "本机多引擎数据库只读查询连接器，由 DB Query 独立版原生 C++ 内核提供。",
   "author": {
     "name": "xtool"

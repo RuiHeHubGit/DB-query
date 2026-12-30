@@ -1,0 +1,24 @@
+{
+    "apiVersion": 1,
+    "description": "MySQL/MariaDB、PostgreSQL、SQLite、Redis、MongoDB、Elasticsearch Dev Tools 与网站接口数据库查询工具，支持连接管理、智能提示、结构导航、ER 图、JSON 结果和 MCP 集成",
+    "icon": "icon.png",
+    "id": "db-query-web",
+    "main": "index.html",
+    "name": "DB Query",
+    "permissions": [
+        "database",
+        "filesystem",
+        "network"
+    ],
+    "theme": {
+        "controlFrame": true
+    },
+    "version": "2.13.0",
+    "window": {
+        "defaultSize": {
+            "height": 680,
+            "width": 960
+        },
+        "resizable": true
+    }
+}

@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DB Query</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="5" rx="7" ry="3"></ellipse>
+          <path d="M5 5v6c0 1.66 3.13 3 7 3s7-1.34 7-3V5"></path>
+          <path d="M5 11v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6"></path>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">DB Query</div>
+        <div class="brand-sub">SQLite · MySQL · PG · NoSQL</div>
+      </div>
+    </div>
+
+    <div class="topbar-connection-wrap">
+      <button class="active-connection" id="activeConnectionBtn" type="button" title="切换连接" aria-haspopup="listbox" aria-expanded="false">
+        <span class="connection-dot" id="activeConnectionDot"></span>
+        <span class="active-connection-text">
+          <span class="active-connection-name" id="activeConnectionName">未选择连接</span>
+          <span class="active-connection-target" id="activeConnectionTarget">点击选择连接</span>
+        </span>
+        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div class="conn-dropdown" id="connDropdown" role="listbox" aria-label="连接列表"></div>
+      <select class="database-select" id="databaseSelect" title="当前数据库" disabled>
+        <option value="">选择数据库</option>
+      </select>
+    </div>
+
+    <div class="topbar-right">
+      <div class="mcp-status-wrap" id="mcpStatusWrap">
+        <span class="status-chip" id="mcpStatus">MCP: 未连接</span>
+        <div class="mcp-status-pop" id="mcpStatusPop">
+          <div class="mcp-pop-head">xtool 对外 MCP 服务</div>
+          <div class="mcp-pop-url" id="mcpPopUrl">http://127.0.0.1:18765/mcp</div>
+          <div class="mcp-pop-hint">地址取自 设置 → AI助手 → 对外 MCP 服务<br>AI 助手用「复制配置与说明」；mcp.json 只接受 mcpServers 时用「仅复制 MCP 配置」。</div>
+          <button class="btn btn-primary btn-small" id="btnMcpPopCopy" type="button" title="复制给 AI 助手看的 MCP 配置与使用说明（含 AI 助手自接入、连接列表、当前活动连接、元工具步骤）">复制配置与说明</button>
+          <button class="btn btn-secondary btn-small" id="btnMcpPopCopyPure" type="button" title="仅复制标准 mcpServers（Streamable HTTP）配置，可写入支持 MCP 的 AI 助手">仅复制 MCP 配置</button>
+        </div>
+      </div>
+      <button class="icon-btn theme-toggle" id="btnThemeToggle" type="button" title="切换到暗色主题" aria-label="切换主题" aria-pressed="false">
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.93 4.93l1.41 1.41"></path><path d="M17.66 17.66l1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M6.34 17.66l-1.41 1.41"></path><path d="M19.07 4.93l-1.41 1.41"></path></svg>
+      </button>
+      <button class="btn btn-secondary" id="btnManageConnections" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.64 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.64 1.7 1.7 0 0 0 10 3.08V3h4v.08A1.7 1.7 0 0 0 15 4.64a1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.36 9 1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15z"></path>
+        </svg>
+        <span>连接管理</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-tabs" role="tablist">
+        <button class="sidebar-tab active" data-tab="connections" id="tabConnections" type="button" title="连接">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+          <span>连接</span>
+        </button>
+        <button class="sidebar-tab" data-tab="history" id="tabHistory" type="button" title="历史">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 3 3 9 9 9"></polyline><path d="M3.51 15a9 9 0 1 0 .49-4.5"></path><polyline points="12 7 12 12 15 14"></polyline></svg>
+          <span>历史</span>
+        </button>
+        <button class="sidebar-tab" data-tab="favorites" id="tabFavorites" type="button" title="收藏">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6l2.95 5.98 6.6.96-4.78 4.66 1.13 6.58L12 17.68l-5.9 3.1 1.13-6.58L2.45 9.54l6.6-.96L12 2.6z"></path></svg>
+          <span>收藏</span>
+        </button>
+        <button class="sidebar-tab" data-tab="schema" id="tabSchema" type="button" title="结构">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h10"></path><circle cx="19" cy="18" r="1"></circle></svg>
+          <span>结构</span>
+        </button>
+      </div>
+
+      <div class="sidebar-pane active" id="paneConnections">
+        <div class="pane-heading">
+          <span>已保存连接</span>
+          <button class="icon-btn" id="btnNewConnection" type="button" title="新建连接">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+        </div>
+        <div class="connection-list" id="connectionList"></div>
+      </div>
+
+      <div class="sidebar-pane" id="paneHistory">
+        <div class="pane-heading">
+          <span>查询历史</span>
+          <button class="text-btn" id="btnClearHistory" type="button">清空</button>
+        </div>
+        <div class="pane-search">
+          <input id="historySearch" type="search" placeholder="搜索历史 SQL" autocomplete="off">
+        </div>
+        <div class="list-scroll" id="historyList"></div>
+      </div>
+
+      <div class="sidebar-pane" id="paneFavorites">
+        <div class="pane-heading">
+          <span>收藏 SQL</span>
+          <button class="text-btn" id="btnAddFavorite" type="button">收藏当前</button>
+        </div>
+        <div class="pane-search">
+          <input id="favoriteSearch" type="search" placeholder="搜索收藏" autocomplete="off">
+        </div>
+        <div class="list-scroll" id="favoritesList"></div>
+      </div>
+
+      <div class="sidebar-pane" id="paneSchema">
+        <div class="dbt-toolbar">
+          <span class="dbt-toolbar-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h10"></path></svg>
+            数据库导航
+          </span>
+          <div class="dbt-toolbar-actions">
+            <button class="dbt-tool-btn" id="btnExpandSchema" type="button" title="展开全部">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 10 12 15 17 10"></polyline><line x1="4" y1="5" x2="20" y2="5"></line></svg>
+            </button>
+            <button class="dbt-tool-btn" id="btnCollapseSchema" type="button" title="折叠全部">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="10 7 15 12 10 17"></polyline><line x1="4" y1="20" x2="20" y2="20"></line></svg>
+            </button>
+            <button class="dbt-tool-btn" id="btnRefreshSchema" type="button" title="刷新结构">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.34 5.66"></path><polyline points="20 4 20 11 13 11"></polyline></svg>
+            </button>
+          </div>
+        </div>
+        <div class="pane-search dbt-search">
+          <input id="schemaSearch" type="search" placeholder="过滤表 / 字段…" autocomplete="off">
+        </div>
+        <div class="list-scroll dbt-scroll" id="schemaTree"></div>
+        <div class="dbt-footer" id="schemaFooter"></div>
+      </div>
+    </aside>
+
+    <div class="splitter splitter-v" id="sidebarSplitter" role="separator" aria-orientation="vertical" aria-label="调整侧栏宽度" title="拖动调整侧栏宽度，双击恢复默认"></div>
+
+    <main class="main">
+      <section class="editor-card">
+        <div class="editor-toolbar">
+          <div class="editor-context">
+            <span class="context-dot" id="editorContextDot"></span>
+            <span id="editorContextLabel">未连接</span>
+            <span class="context-db" id="editorContextDb"></span>
+          </div>
+          <div class="editor-actions">
+            <button class="btn btn-primary" id="btnRun" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+              <span>运行</span>
+            </button>
+            <button class="btn btn-secondary" id="btnRunSelection" type="button">运行选中</button>
+            <button class="btn btn-secondary btn-icon" id="btnFavorite" type="button" title="收藏当前 SQL">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6l2.95 5.98 6.6.96-4.78 4.66 1.13 6.58L12 17.68l-5.9 3.1 1.13-6.58L2.45 9.54l6.6-.96L12 2.6z"></path></svg>
+            </button>
+            <button class="btn btn-secondary" id="btnFormat" type="button" title="按 Formatter 插件风格格式化 SQL / JSON / ES 请求；有选区时只格式化选中部分（Ctrl/Cmd + Alt + L）">格式化</button>
+            <button class="btn btn-ghost" id="btnClear" type="button">清空</button>
+          </div>
+        </div>
+        <div class="sql-tabbar">
+          <div class="sql-tabs" id="sqlTabs" role="tablist" aria-label="SQL 标签页"></div>
+          <button class="sql-tab-add" id="btnNewSqlTab" type="button" title="新建 SQL 标签页" aria-label="新建 SQL 标签页">+</button>
+        </div>
+        <div class="editor-wrap">
+          <div class="line-numbers" id="lineNumbers" aria-hidden="true">1</div>
+          <div class="editor-inner">
+            <pre class="sql-highlight" id="sqlHighlight" aria-hidden="true"></pre>
+            <textarea id="sqlInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="-- 输入 SQL，Ctrl/Cmd + Enter 运行&#10;SELECT * FROM your_table LIMIT 100;"></textarea>
+            <div class="suggest-popup" id="suggestPopup" role="listbox"></div>
+          </div>
+        </div>
+        <div class="editor-footer">
+          <span id="cursorInfo">Ln 1, Col 1</span>
+          <span class="cmd-format-hint" id="cmdFormatHint"></span>
+          <span class="footer-hint">Ctrl/Cmd + Enter 运行 · Ctrl/Cmd + Alt + L 格式化 · 选中文本后可只运行 / 格式化选中部分</span>
+          <span id="schemaStatus"></span>
+        </div>
+      </section>
+
+      <div class="splitter splitter-h" id="editorSplitter" role="separator" aria-orientation="horizontal" aria-label="调整编辑器与结果区高度" title="拖动调整高度比例，双击恢复默认"></div>
+
+      <section class="results-card">
+        <div class="result-tabs" id="resultTabs"></div>
+        <div class="result-toolbar" id="resultToolbar" style="display:none">
+          <div class="result-meta" id="resultMeta"></div>
+          <div class="result-tools">
+            <button class="btn btn-ghost btn-small" id="btnEditMode" type="button" title="开启后单击结果单元格即可修改数据" style="display:none">编辑数据</button>
+            <button class="btn btn-ghost btn-small" id="btnSaveEdits" type="button" title="把未保存的行修改写入数据库" style="display:none">保存改动</button>
+            <button class="btn btn-ghost btn-small view-toggle" id="btnViewTable" type="button" title="表格显示">表格</button>
+            <button class="btn btn-ghost btn-small view-toggle" id="btnViewJson" type="button" title="JSON 显示">JSON</button>
+            <span class="tool-sep"></span>
+            <button class="btn btn-ghost btn-small" id="btnCopyResult" type="button">复制 JSON</button>
+            <button class="btn btn-ghost btn-small" id="btnExportCsv" type="button">导出 CSV</button>
+          </div>
+        </div>
+        <div class="result-body" id="resultBody">
+          <div class="empty-state result-empty">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><path d="M9 9v11"></path></svg>
+            </div>
+            <div class="empty-title">执行 SQL 查看结果</div>
+            <div class="empty-sub">连接数据库后，在编辑器输入查询并按 Ctrl/Cmd + Enter</div>
+          </div>
+        </div>
+        <div class="result-footer" id="resultFooter" style="display:none">
+          <div class="pager-left">
+            <label>每页 <select id="pageSizeSelect"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option><option value="500">500</option></select> 行</label>
+          </div>
+          <div class="pager">
+            <button class="btn btn-ghost btn-small" id="btnPageFirst" type="button">«</button>
+            <button class="btn btn-ghost btn-small" id="btnPagePrev" type="button">上一页</button>
+            <span id="pageInfo">1 / 1</span>
+            <button class="btn btn-ghost btn-small" id="btnPageNext" type="button">下一页</button>
+            <button class="btn btn-ghost btn-small" id="btnPageLast" type="button">»</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ER 图（关系型数据库外键关系图） -->
+      <section class="er-view" id="erView" aria-label="ER 图">
+        <div class="er-toolbar">
+          <div class="er-heading">
+            <div class="er-heading-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2.5" y="4" width="7" height="5" rx="1.2"></rect>
+                <rect x="14.5" y="15" width="7" height="5" rx="1.2"></rect>
+                <rect x="14.5" y="4" width="7" height="5" rx="1.2"></rect>
+                <path d="M9.5 6.5h5"></path>
+                <path d="M18 9v6"></path>
+              </svg>
+            </div>
+            <div class="er-heading-text">
+              <div class="er-heading-title" id="erTitle">ER 图</div>
+              <div class="er-heading-sub" id="erSubTitle">从结构树右键数据库或表查看 ER 图</div>
+            </div>
+          </div>
+          <div class="er-toolbar-actions">
+            <label class="er-check" id="erOnlyRelatedWrap" title="仅显示与当前选中表有外键关联的表">
+              <input type="checkbox" id="erOnlyRelated">仅关联表
+            </label>
+            <label class="er-check" title="显示或隐藏视图">
+              <input type="checkbox" id="erShowViews" checked>显示视图
+            </label>
+            <span class="er-sep"></span>
+            <div class="er-zoom-group">
+              <button class="btn btn-secondary btn-small er-zoom-btn" id="erZoomOut" type="button" title="缩小（-）">−</button>
+              <button class="btn btn-ghost btn-small er-zoom-label" id="erZoomLabel" type="button" title="重置为 100%（0）">100%</button>
+              <button class="btn btn-secondary btn-small er-zoom-btn" id="erZoomIn" type="button" title="放大（+）">+</button>
+              <button class="btn btn-secondary btn-small" id="erFit" type="button" title="适应窗口（0）">适应窗口</button>
+            </div>
+            <span class="er-sep"></span>
+            <button class="btn btn-secondary btn-small" id="erExportPng" type="button" title="导出当前 ER 图为 PNG 图片">导出 PNG</button>
+            <button class="btn btn-secondary btn-small" id="erExportSvg" type="button" title="导出当前 ER 图为 SVG 矢量图">导出 SVG</button>
+            <button class="btn btn-secondary btn-small" id="erRefresh" type="button" title="重新读取数据库结构">刷新</button>
+            <button class="btn btn-ghost btn-small" id="erClose" type="button" title="关闭 ER 图并返回 SQL 查询">返回查询</button>
+          </div>
+        </div>
+        <div class="er-stage" id="erStage" tabindex="0">
+          <div class="er-canvas" id="erCanvas"></div>
+          <div class="er-empty" id="erEmpty" hidden></div>
+          <div class="er-legend" aria-hidden="true">
+            <span><i class="er-key er-key-pk">PK</i>主键</span>
+            <span><i class="er-key er-key-fk">FK</i>外键</span>
+            <span><i class="er-rel"></i>外键关系（一 → 多）</span>
+          </div>
+          <div class="er-hints" aria-hidden="true">拖动表调整布局 · 拖动空白平移 · Ctrl + 滚轮缩放 · 双击表查看结构</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span class="status-left" id="statusLeft">未连接数据库</span>
+    <span class="status-mid" id="statusMid"></span>
+    <span class="status-right" id="statusRight">v2.13.0</span>
+  </footer>
+</div>
+
+<!-- 连接管理 -->
+<div class="modal-overlay" id="connectionModal" aria-hidden="true">
+  <div class="modal-panel connection-modal-panel" role="dialog" aria-modal="true" aria-labelledby="connectionModalTitle">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="connectionModalTitle">连接管理</div>
+        <div class="modal-subtitle">保存数据库连接（MySQL、PostgreSQL、SQLite、Redis、MongoDB、Elasticsearch 或网站接口），数据仅保存在本机插件存储中</div>
+      </div>
+      <button class="icon-btn modal-close" id="btnCloseConnectionModal" type="button" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="connection-modal-body">
+      <div class="connection-manager-list">
+        <div class="manager-list-head">
+          <span>我的连接</span>
+          <button class="btn btn-secondary btn-small" id="btnModalNewConnection" type="button">＋ 新建</button>
+        </div>
+        <div class="manager-list-scroll" id="managerConnectionList"></div>
+      </div>
+      <div class="connection-form-pane">
+        <div class="form-heading">
+          <div>
+            <div class="form-title" id="formTitle">新建连接</div>
+            <div class="form-subtitle" id="formSubtitle">填写数据库服务器信息</div>
+          </div>
+          <span class="form-badge" id="formBadge">新连接</span>
+        </div>
+        <div class="connection-form" id="connectionForm">
+          <div class="conn-type-switch" id="connTypeSwitch" role="tablist" aria-label="连接类型">
+            <button type="button" class="conn-type-option active" data-conn-type="mysql">MySQL</button>
+            <button type="button" class="conn-type-option" data-conn-type="postgres">PostgreSQL</button>
+            <button type="button" class="conn-type-option" data-conn-type="sqlite">SQLite</button>
+            <button type="button" class="conn-type-option" data-conn-type="redis">Redis</button>
+            <button type="button" class="conn-type-option" data-conn-type="mongo">MongoDB</button>
+            <button type="button" class="conn-type-option" data-conn-type="elasticsearch">Elasticsearch</button>
+            <button type="button" class="conn-type-option" data-conn-type="website">网站接口</button>
+          </div>
+          <div id="connMysqlFields">
+            <div class="form-grid">
+              <div class="field field-span-2">
+                <label for="connName">连接名称</label>
+                <input id="connName" type="text" placeholder="例如：本地开发库 / 测试环境" autocomplete="off">
+                <div class="field-hint">用于在下拉框、历史记录和 MCP 调用中识别该连接</div>
+              </div>
+              <div class="field field-span-2" id="connSqliteField" style="display:none">
+                <label for="connSqlitePath">数据库文件 <span class="required">*</span></label>
+                <div class="sqlite-path-row">
+                  <input id="connSqlitePath" type="text" placeholder="例如：C://data//app.db 或 ~/data/app.sqlite" autocomplete="off" spellcheck="false">
+                  <button class="btn btn-secondary btn-small" id="btnPickSqliteFile" type="button" title="选择 SQLite 数据库文件并授权访问">浏览…</button>
+                </div>
+                <div class="field-hint">支持打开已有 .db / .sqlite / .sqlite3 文件；文件读取权限会在浏览选择或首次查询时由宿主确认</div>
+              </div>
+              <div class="field" id="connHostField">
+                <label for="connHost">主机 <span class="required">*</span></label>
+                <input id="connHost" type="text" placeholder="127.0.0.1" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field field-port" id="connPortField">
+                <label for="connPort">端口</label>
+                <input id="connPort" type="number" min="1" max="65535" value="3306" autocomplete="off">
+              </div>
+              <div class="field" id="connUserField">
+                <label for="connUser">用户名 <span class="required">*</span></label>
+                <input id="connUser" type="text" placeholder="root" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field" id="connPasswordField">
+                <label for="connPassword">密码</label>
+                <div class="password-wrap">
+                  <input id="connPassword" type="password" placeholder="输入密码" autocomplete="new-password" spellcheck="false">
+                  <button class="password-toggle" id="btnTogglePassword" type="button" title="显示/隐藏密码">显示</button>
+                </div>
+              </div>
+              <div class="field field-span-2" id="connDatabaseField">
+                <label for="connDatabase">默认数据库 <span class="optional">可选</span></label>
+                <input id="connDatabase" type="text" placeholder="例如：app_dev；留空则连接后选择" autocomplete="off" spellcheck="false">
+                <div class="field-hint">连接成功后可以在顶部下拉框切换数据库</div>
+              </div>
+              <div class="field field-span-2" id="connAuthSourceField" style="display:none">
+                <label for="connAuthSource">认证数据库 <span class="optional">可选</span></label>
+                <input id="connAuthSource" type="text" placeholder="admin" autocomplete="off" spellcheck="false">
+                <div class="field-hint">MongoDB 用户所在的认证库，默认 admin</div>
+              </div>
+              <div class="field" id="connEsSchemeField" style="display:none">
+                <label for="connEsScheme">协议</label>
+                <select id="connEsScheme">
+                  <option value="http">HTTP</option>
+                  <option value="https">HTTPS</option>
+                </select>
+              </div>
+              <div class="field" id="connEsInsecureField" style="display:none">
+                <label for="connEsInsecure">TLS 校验</label>
+                <label class="check-line" for="connEsInsecure">
+                  <input id="connEsInsecure" type="checkbox"> 跳过证书校验
+                </label>
+                <div class="field-hint">自签证书的内网 ES 勾选此项</div>
+              </div>
+              <div class="field field-span-2" id="connEsPrefixField" style="display:none">
+                <label for="connEsPathPrefix">路径前缀 <span class="optional">可选</span></label>
+                <input id="connEsPathPrefix" type="text" placeholder="例如：/es（反向代理场景）" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+          </div>
+          <div id="connWebsiteFields" style="display:none">
+            <div class="form-grid">
+              <div class="field field-span-2">
+                <label for="connNameWebsite">连接名称</label>
+                <input id="connNameWebsite" type="text" placeholder="例如：公司测试库后台" autocomplete="off">
+              </div>
+              <div class="field field-span-2">
+                <div class="field-label-row">
+                  <label for="connSiteId">网站配置</label>
+                  <button class="help-btn" id="btnWebsiteGuide" type="button" title="网站接口配置指南" aria-label="网站接口配置指南">?</button>
+                </div>
+                <select id="connSiteId"></select>
+                <div class="field-hint">网站配置由 MCP 工具 configure_website 自动生成并保存在本机插件数据中；点击右侧 ? 查看 curl 示例和给 AI 助手的说明</div>
+              </div>
+            </div>
+            <div id="connDynamicFields" class="dynamic-fields"></div>
+            <div id="connWebsiteEmpty" class="form-empty-hint" style="display:none">
+              还没有网站配置。可以通过 MCP 工具 <b>configure_website</b> 配置公司的数据库管理网站接口与 SSO 登录。
+            </div>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="connReadOnly">
+            <span class="switch-ui" aria-hidden="true"></span>
+            <span class="switch-text">
+              <span class="switch-title">只读连接</span>
+              <span class="switch-sub">禁止 INSERT / UPDATE / DELETE / REPLACE 等写操作，适合生产环境</span>
+            </span>
+          </label>
+          <div class="form-test-result" id="formTestResult" style="display:none"></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-ghost btn-danger" id="btnDeleteConnection" type="button">删除</button>
+          <div class="form-actions-right">
+            <button class="btn btn-secondary" id="btnCopyMcpConfig" type="button" title="复制可粘贴到 AI 助手的 MCP 配置（含使用说明），地址取自设置 → AI助手 → 对外 MCP 服务">复制 MCP 配置</button>
+            <button class="btn btn-secondary" id="btnTestConnection" type="button">测试连接</button>
+            <button class="btn btn-primary" id="btnSaveConnection" type="button">保存连接</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 行详情 -->
+<div class="modal-overlay" id="rowDetailModal" aria-hidden="true">
+  <div class="modal-panel row-detail-panel" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="rowDetailTitle">行详情</div>
+        <div class="modal-subtitle" id="rowDetailSubtitle"></div>
+      </div>
+      <button class="icon-btn modal-close" id="btnCloseRowDetail" type="button" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="row-detail-body" id="rowDetailBody"></div>
+    <div class="rd-footer" id="rowDetailFooter">
+      <div class="rd-status" id="rowDetailStatus"></div>
+      <div class="rd-sql-box" id="rowDetailSqlBox" style="display:none">
+        <div class="rd-sql-head">
+          <span>将执行的 UPDATE 语句</span>
+          <button class="btn btn-ghost btn-small" id="btnRowSqlCopy" type="button">复制</button>
+        </div>
+        <pre class="rd-sql" id="rowDetailSql"></pre>
+      </div>
+      <div class="rd-actions" id="rowDetailActions">
+        <button class="btn btn-secondary btn-small" id="btnRowRevert" type="button">还原</button>
+        <button class="btn btn-secondary btn-small" id="btnRowCopyUpdate" type="button">复制更新语句</button>
+        <button class="btn btn-primary btn-small" id="btnRowSave" type="button">保存修改</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 表结构详情 -->
+<div class="modal-overlay" id="schemaDialogModal" aria-hidden="true">
+  <div class="modal-panel schema-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="schemaDialogTitle">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="schemaDialogTitle">表结构</div>
+        <div class="modal-subtitle" id="schemaDialogSubtitle"></div>
+      </div>
+      <button class="icon-btn modal-close" data-sd-action="close" type="button" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="sd-summary" id="schemaDialogSummary"></div>
+    <div class="sd-tabs" id="schemaDialogTabs" role="tablist"></div>
+    <div class="sd-body" id="schemaDialogBody"></div>
+    <div class="sd-sql-panel" id="schemaDialogSqlPanel" style="display:none">
+      <div class="sd-sql-head">
+        <span>待执行的修改 SQL · <b id="schemaDialogSqlCount">0</b> 条</span>
+        <span class="sd-sql-note">保存会依次执行，复制修改 SQL 只复制不执行</span>
+      </div>
+      <pre class="sd-sql-code" id="schemaDialogSql"></pre>
+    </div>
+    <div class="sd-footer">
+      <span class="sd-hint" id="schemaDialogHint"></span>
+      <div class="sd-actions" id="schemaDialogActions">
+        <button class="btn btn-secondary" data-sd-action="copy" type="button" title="复制全部列名">复制列名</button>
+        <button class="btn btn-secondary" data-sd-action="refresh" type="button">刷新结构</button>
+        <button class="btn btn-secondary" data-sd-action="ddl" type="button">查看建表语句</button>
+        <button class="btn btn-secondary" data-sd-action="select" type="button">生成 SELECT</button>
+        <button class="btn btn-secondary" id="btnSchemaEdit" data-sd-action="edit" type="button" style="display:none">编辑结构</button>
+        <button class="btn btn-primary" data-sd-action="close" type="button">关闭</button>
+      </div>
+      <div class="sd-actions" id="schemaDialogEditActions" style="display:none">
+        <button class="btn btn-secondary" data-sd-action="canceledit" type="button" title="退出编辑并丢弃未保存的修改">退出编辑</button>
+        <button class="btn btn-secondary" data-sd-action="undo" id="btnSchemaUndo" type="button" title="撤销上一步修改（Ctrl+Z）">撤销</button>
+        <button class="btn btn-secondary" data-sd-action="copysql" id="btnSchemaCopySql" type="button">复制修改 SQL</button>
+        <button class="btn btn-primary" data-sd-action="save" id="btnSchemaSave" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MCP 写入授权 -->
+<div class="modal-overlay auth-overlay" id="writeAuthModal" aria-hidden="true">
+  <div class="modal-panel auth-panel" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">MCP 修改数据授权</div>
+        <div class="modal-subtitle">外部 Agent 请求在数据库执行写操作，需要你确认</div>
+      </div>
+    </div>
+    <div class="auth-body">
+      <div class="auth-meta" id="writeAuthMeta"></div>
+      <div class="auth-hint">请检查下面的 SQL 和目标连接，确认后才会提交到数据库。</div>
+      <pre class="auth-sql" id="writeAuthSql"></pre>
+      <div class="auth-actions">
+        <button class="btn btn-secondary" id="btnDenyWrite" type="button">拒绝</button>
+        <button class="btn btn-primary btn-danger-soft" id="btnAllowWrite" type="button">允许执行</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 网站接口配置指南 -->
+<div class="modal-overlay" id="websiteGuideModal" aria-hidden="true">
+  <div class="modal-panel website-guide-panel" role="dialog" aria-modal="true" aria-labelledby="websiteGuideTitle">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="websiteGuideTitle">网站接口配置指南</div>
+        <div class="modal-subtitle">从你自己网站的开发者工具复制真实 curl，粘贴到下面发给 AI 助手，让它生成 DB Query 的内部配置</div>
+      </div>
+      <button class="icon-btn modal-close" id="btnCloseWebsiteGuide" type="button" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="website-guide-body">
+      <div class="guide-intro">
+        网站接口模式不需要数据库端口。打开你自己网站的后台，按下面步骤从浏览器开发者工具里复制真实 curl，粘贴到第 4 步的文本框并发给 AI 助手；AI 会按这些真实请求生成 DB Query 的网站配置，并在连接管理里创建“网站接口”连接。
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-section-head">
+          <div>
+            <div class="guide-section-title">1. 从开发者工具复制「获取数据库列表」请求</div>
+            <div class="guide-section-desc">用于连接成功后自动填充顶部数据库下拉框。复制到的是你网站的真实请求，不是示例。</div>
+          </div>
+          <button class="btn btn-secondary btn-small" type="button" data-guide-copy="guideStepDatabases">复制步骤</button>
+        </div>
+        <pre class="guide-code" id="guideStepDatabases"></pre>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-section-head">
+          <div>
+            <div class="guide-section-title">2. 从开发者工具复制「执行查询」请求</div>
+            <div class="guide-section-desc">拿到真实的请求地址、方法、Header、Body 字段名，以及响应中列名 / 行数据的位置。</div>
+          </div>
+          <button class="btn btn-secondary btn-small" type="button" data-guide-copy="guideStepQuery">复制步骤</button>
+        </div>
+        <pre class="guide-code" id="guideStepQuery"></pre>
+      </div>
+
+      <div class="guide-section">
+        <div class="guide-section-head">
+          <div>
+            <div class="guide-section-title">3. 从开发者工具复制「登录 / Cookie」请求</div>
+            <div class="guide-section-desc">DB Query 会用应用内浏览器自动完成登录；这里的 curl 只用于生成 SSO / Cookie 配置。</div>
+          </div>
+          <button class="btn btn-secondary btn-small" type="button" data-guide-copy="guideStepSso">复制步骤</button>
+        </div>
+        <pre class="guide-code" id="guideStepSso"></pre>
+      </div>
+
+      <div class="guide-section guide-section-ai">
+        <div class="guide-section-head">
+          <div>
+            <div class="guide-section-title">4. 粘贴真实 curl，发给 AI 助手</div>
+            <div class="guide-section-desc">把上面复制的 curl 粘贴到下面对应标记的后面（文本框可直接编辑），然后整段复制给 AI 助手，让它调用 configure_website 生成配置。</div>
+          </div>
+          <button class="btn btn-primary btn-small" type="button" data-guide-copy="guideAiPrompt">复制说明</button>
+        </div>
+        <textarea class="guide-prompt" id="guideAiPrompt" spellcheck="false" placeholder="把从开发者工具复制的真实 curl 粘贴到对应标记后面"></textarea>
+      </div>
+    </div>
+    <div class="guide-footer">
+      <span class="sd-hint">提示：这些 curl 只用于让 AI 生成内部配置；Cookie / Token 属于敏感信息，请只发给可信助手。</span>
+      <div class="sd-actions">
+        <button class="btn btn-secondary" id="btnCopyAllWebsiteGuide" type="button">复制全部步骤与说明</button>
+        <button class="btn btn-primary" id="btnWebsiteGuideDone" type="button">知道了</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="dbt-menu" id="dbTreeMenu" role="menu"></div>
+<div class="dbt-menu" id="connContextMenu" role="menu">
+  <div class="dbt-menu-title" id="connContextMenuTitle">连接</div>
+  <button type="button" id="connMenuCopyMcp" role="menuitem">复制 MCP 配置 <span>含使用说明</span></button>
+  <button type="button" id="connMenuEdit" role="menuitem">编辑连接…</button>
+</div>
+<!-- 通用确认弹窗（替代 WebView 中被拦截的 window.confirm） -->
+<div class="modal-overlay" id="confirmModal" aria-hidden="true">
+  <div class="modal-panel confirm-panel" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="confirmTitle">确认操作</div>
+        <div class="modal-subtitle" id="confirmMessage"></div>
+      </div>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" id="btnConfirmCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="btnConfirmOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<script src="site.js"></script>
+<script src="highlight.js"></script>
+<script src="mcp.js"></script>
+<script src="db-drivers.js"></script>
+<script src="es-client.js"></script>
+<script src="es-hints.js"></script>
+<script src="redis-hints.js"></script>
+<script src="sql-hints.js"></script>
+<script src="schema-meta.js"></script>
+<script src="schema-dialog.js"></script>
+<script src="layout-split.js"></script>
+<script src="schema-tree.js"></script>
+<script src="er-diagram.js"></script>
+<script src="code-format.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

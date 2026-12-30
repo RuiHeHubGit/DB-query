@@ -7,7 +7,7 @@
 ```
 .
 ├── .codebuddy-plugin/marketplace.json    WorkBuddy 第三方市场清单
-├── source/                              --mcp-stdio 涉及的 C++ 源码与增量补丁
+├── source/                              DB Query 界面版 + 独立版完整源码与增量补丁
 └── db-query-workbench/                   插件包
     ├── .codebuddy-plugin/plugin.json
     ├── mcp.json                          WorkBuddy stdio 配置
